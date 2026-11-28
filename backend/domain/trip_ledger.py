@@ -22,7 +22,12 @@ def issue(conn, box_id, changes, username):
     box = box_ledger.box(conn, box_id, lock=True)
     box_ledger.require(box, "eligible")
     last = fold_store.readings(conn, box_id, 1)
-    if not last or last[0]["verdict"] != "clear" or quarantine_store.current(conn, box_id):
+    if not last or quarantine_store.current(conn, box_id):
+        raise DomainError(409, "there is no current cleared fold for dispatch")
+    # A paired recheck may hold one clear and one anomalous reading; the
+    # signed-off clear reading of the latest fold remains the dispatch basis.
+    cleared = fold_store.clear_in_cycle(conn, box_id, last[0]["cycle_no"])
+    if cleared is None:
         raise DomainError(409, "there is no current cleared fold for dispatch")
     ticket = conn.execute(
         """
@@ -30,7 +35,7 @@ def issue(conn, box_id, changes, username):
         VALUES (%(ticket)s, %(box_id)s, %(reading_id)s, %(route_code)s, %(username)s)
         ON CONFLICT (ticket) DO NOTHING RETURNING *
         """,
-        {**changes, "box_id": box_id, "reading_id": last[0]["id"], "username": username},
+        {**changes, "box_id": box_id, "reading_id": cleared["id"], "username": username},
     ).fetchone()
     if ticket is None:
         raise DomainError(409, "dispatch ticket code was already used")

@@ -70,6 +70,25 @@ def finish(conn, case_id, disposition, note, username):
     ).fetchone()
 
 
+def set_recheck_cycle(conn, case_id, cycle_no):
+    return conn.execute(
+        "UPDATE quarantine_cases SET recheck_cycle = %s WHERE id = %s RETURNING *",
+        (cycle_no, case_id),
+    ).fetchone()
+
+
+def reset_recheck(conn, case_id):
+    """A fresh repair starts a new recheck round at the next physical fold."""
+    return conn.execute(
+        """
+        UPDATE quarantine_cases SET recheck_cycle = NULL, recheck_review_required = false,
+            review_decision = NULL, reviewed_by = NULL, reviewed_at = NULL, review_note = NULL
+        WHERE id = %s RETURNING *
+        """,
+        (case_id,),
+    ).fetchone()
+
+
 def active_board(conn, depot):
     return conn.execute(
         """

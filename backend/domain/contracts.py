@@ -58,6 +58,15 @@ class RepairInput(NoteInput):
     method: RepairMethod
 
 
+class ReviewDecision(StrEnum):
+    RELEASED = "released"
+    RETURNED_TO_ISOLATION = "returned_to_isolation"
+
+
+class ReviewInput(NoteInput):
+    decision: ReviewDecision
+
+
 class DispatchInput(StationInput):
     ticket: str = Field(pattern=r"^[A-Z][A-Z0-9-]{2,45}$")
     route_code: str = Field(pattern=r"^[A-Z][A-Z0-9-]{2,45}$")

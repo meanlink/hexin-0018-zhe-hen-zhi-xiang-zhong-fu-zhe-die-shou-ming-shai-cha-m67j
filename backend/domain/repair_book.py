@@ -1,6 +1,6 @@
 """Repair progression preserves the case and each counted attempt."""
 from core.errors import DomainError
-from domain import box_ledger
+from domain import box_ledger, quarantine_store
 from domain.station_limits import MAX_FOLD_COUNT, MAX_REPAIRS
 
 
@@ -28,6 +28,7 @@ def begin(conn, box, case, changes, username):
         "UPDATE loop_boxes SET status = 'repair', repair_count = %s WHERE id = %s",
         (entry["repair_no"], box["id"]),
     )
+    quarantine_store.reset_recheck(conn, case["id"])
     return entry
 
 

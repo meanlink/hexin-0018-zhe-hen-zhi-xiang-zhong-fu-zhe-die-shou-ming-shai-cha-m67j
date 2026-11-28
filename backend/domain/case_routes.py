@@ -3,8 +3,8 @@ from fastapi import APIRouter, Depends
 
 from core.access import allow
 from core.db import transaction
-from domain import case_actions, quarantine_store, repair_book
-from domain.contracts import Depot, NoteInput, RepairInput
+from domain import case_actions, quarantine_store, recheck, repair_book
+from domain.contracts import Depot, NoteInput, RepairInput, ReviewInput
 
 router = APIRouter(prefix="/quarantine", tags=["Quarantine and disposition"])
 staff = allow("admin", "operator")
@@ -21,7 +21,10 @@ def board(depot: Depot = Depot.NORTH, _=Depends(allow())):
 def detail(case_id: int, _=Depends(allow())):
     with transaction() as conn:
         case = quarantine_store.get(conn, case_id)
-        return {**case, "repairs": repair_book.history(conn, case_id)}
+        return {
+            **case, "repairs": repair_book.history(conn, case_id),
+            "recheck": recheck.pair_readings(conn, case),
+        }
 
 
 @router.post("/{case_id}/rack")
@@ -34,6 +37,14 @@ def put_away(case_id: int, _=Depends(staff)):
 def add_repair(case_id: int, body: RepairInput, actor=Depends(staff)):
     with transaction() as conn:
         return case_actions.repair(conn, case_id, body.model_dump(mode="json"), actor["username"])
+
+
+@router.post("/{case_id}/review")
+def review(case_id: int, body: ReviewInput, actor=Depends(lead)):
+    with transaction() as conn:
+        if body.decision == "released":
+            return case_actions.close(conn, case_id, "released", body.note, actor["username"])
+        return case_actions.return_to_isolation(conn, case_id, body.note, actor["username"])
 
 
 @router.post("/{case_id}/release")
